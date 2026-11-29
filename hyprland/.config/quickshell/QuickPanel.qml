@@ -8,14 +8,15 @@ PopupWindow {
     required property var barWindow
     property color barColor: barWindow.color
 
-    property real cardWidth: 420
+    property real cardWidth: 370
     property real cardHeight: 380
     property real leftGutter: 120
-    property real edgeOverhang: 16
 
     property real r: 16
     property real bigR: 50
     property real kStart: 50
+
+    property real edgeOverhang: Math.max(bigR, kStart) + 2
     property real leanMax: 0
     property real springK: 250
     property real springC: 24

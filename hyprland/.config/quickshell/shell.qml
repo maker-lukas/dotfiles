@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma IconTheme Adwaita
 
 import QtQuick
 import Quickshell
@@ -8,16 +9,16 @@ import Quickshell.Services.UPower
 import Quickshell.Networking
 import Quickshell.Services.SystemTray
 
-PanelWindow {
-    id: bar
-    anchors {
-        top: true
-        left: true
-        right: true
-    }
+    PanelWindow {
+        id: bar
+        anchors {
+            top: true
+            left: true
+            right: true
+        }
 
-    implicitHeight: 30
-    color: "#000000"
+        implicitHeight: 30
+        color: "#000000"
 
     readonly property int pillPadding: 3
     readonly property int pillSidePadding: 18
@@ -245,6 +246,6 @@ PanelWindow {
         onPressed: {
             quickPanel.open = false
             panel.toggle()
-        }
+    }
     }
 }

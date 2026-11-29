@@ -2,7 +2,22 @@
 
 Stow repo for my Hyprland + Quickshell dotfiles Everything is under one folder so editors and Wakatime see a single project.
 
-Demo: https://www.youtube.com/watch?v=FUDzExruJNg
+![Overview](https://cdn.hackclub.com/01a2293b-fdaa-78b3-8e7f-7686a6b63b78/full.png)
+
+video Demo ![Demo](https://cdn.hackclub.com/01a2293f-5ca3-795c-a604-b8382b9e9816/recording.mp4)
+
+**Features:**
+- Top panel with:
+    - Desktop switcher
+        - Scroll to change desktop
+    - Clock
+        - Click to open "Widget" panel with app launcher or press META + SPACE
+    - Tray icons
+        - Right click to open tray menu
+    - Quick panel button
+        - Click to open empty quick panel
+
+Demo: 
 
 ## filebase
 
@@ -16,10 +31,24 @@ dotfiles/
 └── hyprland/
     └── .config/
         ├── hypr/
-        │   └── hyprland.lua
+        │   ├── hyprland.lua
+        │   ├── hyprpaper.conf
+        │   ├── input.lua
+        │   └── monitors.lua
         ├── quickshell/
         │   ├── shell.qml
-        │   └── workspaces.json
+        │   ├── AppResults.qml
+        │   ├── AppSearchBar.qml
+        │   ├── DesktopSwitcher.qml
+        │   ├── LiquidNotifications.qml
+        │   ├── LiquidPanel.qml
+        │   ├── NotificationCard.qml
+        │   ├── NotificationsService.qml
+        │   ├── QuickPanel.qml
+        │   ├── TrayMenu.qml
+        │   └── shaders/
+        │       ├── liquid.frag
+        │       └── liquid.frag.qsb
         └── Unknown Organization/
             └── quickshell.conf
 ```
@@ -30,7 +59,7 @@ and `fastfetch/.config/fastfetch/config.jsonc` is linked to
 `~/.config/fastfetch/config.jsonc`.
 
 Hyprland 0.57+ reads `hyprland.lua` and ignores `hyprland.conf`, so there is
-intentionally no `.conf` in this repo.
+intentionally no `hyprland.conf` in this repo.
 
 ## Install
 
