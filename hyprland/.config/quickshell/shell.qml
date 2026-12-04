@@ -2,11 +2,13 @@
 //@ pragma IconTheme Adwaita
 
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Networking
+import Quickshell.Bluetooth
 import Quickshell.Services.SystemTray
 
     PanelWindow {
@@ -22,6 +24,9 @@ import Quickshell.Services.SystemTray
 
     readonly property int pillPadding: 3
     readonly property int pillSidePadding: 18
+    readonly property bool wifiActive: Networking.wifiEnabled
+    readonly property bool bluetoothActive: Bluetooth.defaultAdapter !== null
+        && Bluetooth.defaultAdapter.enabled
 
     component HoverPill: Rectangle {
         id: pill
@@ -36,6 +41,29 @@ import Quickshell.Services.SystemTray
         color: pill.hovered ? Qt.rgba(1, 1, 1, 0.17) : "transparent"
         Behavior on color {
             ColorAnimation { duration: 150 }
+        }
+    }
+
+    component StatusIcon: Item {
+        id: statusIcon
+
+        property string icon: ""
+        width: 16
+        height: 16
+
+        Image {
+            id: statusImage
+            anchors.fill: parent
+            source: statusIcon.icon !== "" ? Quickshell.iconPath(statusIcon.icon, true) : ""
+            fillMode: Image.PreserveAspectFit
+            sourceSize.width: 16
+            sourceSize.height: 16
+        }
+
+        ColorOverlay {
+            anchors.fill: statusImage
+            source: statusImage
+            color: "white"
         }
     }
 
@@ -111,34 +139,18 @@ import Quickshell.Services.SystemTray
             anchors.rightMargin: bar.pillSidePadding
             spacing: 8
 
-            Image {
-                width: 15
-                height: 15
-                anchors.verticalCenter: parent.verticalCenter
-                source: statusArea.networkIcon
+            StatusIcon {
+                visible: bar.wifiActive
+                icon: "network-wireless-symbolic"
             }
 
-            Image {
-                width: 15
-                height: 15
-                anchors.verticalCenter: parent.verticalCenter
-                source: statusArea.volumeIcon
+            StatusIcon {
+                visible: bar.bluetoothActive
+                icon: "bluetooth-symbolic"
             }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: statusArea.batteryText
-                color: "white"
-                font.family: "Inter"
-                font.pixelSize: 12
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "▾"
-                color: Qt.rgba(1, 1, 1, 0.65)
-                font.family: "Inter"
-                font.pixelSize: 10
+            StatusIcon {
+                icon: "system-shutdown-symbolic"
             }
         }
 
