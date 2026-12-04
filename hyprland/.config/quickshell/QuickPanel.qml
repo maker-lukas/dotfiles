@@ -4,6 +4,7 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
+import Quickshell.Io
 
 PopupWindow {
     id: panel
@@ -84,6 +85,7 @@ PopupWindow {
     readonly property bool audioReady: audioSink !== null && audioSink.audio !== null
     readonly property bool audioMuted: audioReady ? audioSink.audio.muted : false
     readonly property real audioVolume: audioReady ? audioSink.audio.volume : 0.35
+    property real screenBrightness: 0.72
 
     readonly property int rows: Math.ceil(pillCount / columns)
     readonly property real spheresHeight: sphereSize
@@ -134,6 +136,73 @@ PopupWindow {
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
+    }
+
+    property real _lastWrittenBrightness: -1
+    property int _brightnessQueued: -1
+    property bool _brightnessWriting: false
+    property bool _brightnessInteracting: false
+
+    Timer {
+        id: brightnessInteractTimer
+        interval: 800
+        repeat: false
+        onTriggered: panel._brightnessInteracting = false
+    }
+
+    Process {
+        id: brightnessRead
+        command: ["sh", "-c", "brightnessctl -m | head -n1 | cut -d, -f4 | tr -d '%'"]
+        stdout: SplitParser {
+            onRead: line => {
+                if (panel._brightnessInteracting || panel._brightnessWriting || panel._brightnessQueued >= 0)
+                    return
+                const v = parseInt(line)
+                if (!isNaN(v)) panel.screenBrightness = v / 100
+            }
+        }
+    }
+
+    Timer {
+        interval: 2000
+        running: panel.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (!brightnessRead.running)
+                brightnessRead.running = true
+        }
+    }
+
+    function queueBrightness(value) {
+        panel.screenBrightness = value
+        panel._brightnessInteracting = true
+        brightnessInteractTimer.restart()
+        panel._brightnessQueued = Math.max(1, Math.min(100, Math.round(value * 100)))
+        flushBrightnessWrite()
+    }
+
+    function flushBrightnessWrite() {
+        if (_brightnessWriting || _brightnessQueued < 0)
+            return
+        const target = _brightnessQueued
+        if (target === Math.round(_lastWrittenBrightness * 100)) {
+            _brightnessQueued = -1
+            return
+        }
+        _brightnessQueued = -1
+        _brightnessWriting = true
+        _lastWrittenBrightness = target / 100
+        brightnessWrite.command = ["brightnessctl", "set", target + "%", "-q"]
+        brightnessWrite.running = true
+    }
+
+    Process {
+        id: brightnessWrite
+        onExited: {
+            panel._brightnessWriting = false
+            panel.flushBrightnessWrite()
+        }
     }
 
     onOpenChanged: {
@@ -281,9 +350,18 @@ PopupWindow {
                                 id: slider
                                 required property var modelData
 
-                                property real value: kind === "volume" ? panel.audioVolume : modelData.value
+                                property real value: kind === "volume" ? panel.audioVolume : panel.screenBrightness
                                 property string kind: modelData.kind
                                 property var iconSource: iconForValue(value)
+
+                                property real _wheelValue: -1
+
+                                Timer {
+                                    id: wheelReset
+                                    interval: 250
+                                    repeat: false
+                                    onTriggered: slider._wheelValue = -1
+                                }
 
                                 function iconForValue(v) {
                                     if (kind === "volume") {
@@ -362,6 +440,12 @@ PopupWindow {
                                             onPositionChanged: mouse => {
                                                 if (pressed) slider.setValue(mouse.x)
                                             }
+                                            onWheel: wheel => {
+                                                const dy = wheel.angleDelta.y
+                                                if (dy === 0) return
+                                                slider.nudge((dy > 0 ? 1 : -1) * 0.05)
+                                                wheel.accepted = true
+                                            }
                                         }
                                     }
 
@@ -403,6 +487,7 @@ PopupWindow {
                                 }
 
                                 function setValue(px) {
+                                    _wheelValue = -1
                                     const usableWidth = Math.max(1, sliderArea.width - panel.sliderHeight)
                                     const next = Math.max(0, Math.min(1, (px - panel.sliderHeight) / usableWidth))
 
@@ -412,9 +497,26 @@ PopupWindow {
                                             panel.audioSink.audio.volume = next
                                         }
                                     } else {
-                                        slider.value = next
+                                        panel.queueBrightness(next)
                                     }
                                 }
+
+                                function nudge(amount) {
+                                    const base = _wheelValue >= 0 ? _wheelValue : value
+                                    const next = Math.max(0, Math.min(1, base + amount))
+                                    _wheelValue = next
+                                    wheelReset.restart()
+
+                                    if (kind === "volume") {
+                                        if (panel.audioReady) {
+                                            panel.audioSink.audio.muted = false
+                                            panel.audioSink.audio.volume = next
+                                        }
+                                    } else {
+                                        panel.queueBrightness(next)
+                                    }
+                                }
+
                             }
                         }
                     }
