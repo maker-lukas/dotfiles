@@ -108,7 +108,6 @@ PopupWindow {
         property real boxW: panel.cardWidth
         property real radius: panel.currentRadius
         property real k: panel.currentK
-        property real lean: 0
 
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
     }

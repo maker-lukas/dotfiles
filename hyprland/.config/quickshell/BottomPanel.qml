@@ -29,7 +29,6 @@ PopupWindow {
     property real r: 16
     property real bigR: 50
     property real kStart: 50
-    property real leanMax: 0
     property real springK: 250
     property real springC: 24
     property real timeScale: 1
@@ -140,8 +139,7 @@ PopupWindow {
         property real boxW: panel.cardWidth
         property real radius: panel.currentRadius
         property real k: panel.currentK
-        property real lean: panel.leanMax
-
+        
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
     }
 

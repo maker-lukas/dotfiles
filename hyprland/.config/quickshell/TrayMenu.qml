@@ -26,7 +26,6 @@ PopupWindow {
     property real r: 10
     property real bigR: 16
     property real kStart: 20
-    property real leanMax: 0
     property real springK: 320
     property real springC: 26
     property real timeScale: 1
@@ -144,7 +143,6 @@ PopupWindow {
         property real boxW: trayMenu.menuWidth
         property real radius: trayMenu.r + (trayMenu.bigR - trayMenu.r) * trayMenu.bottomTension
         property real k: trayMenu.r + (trayMenu.kStart - trayMenu.r) * trayMenu.neckTension
-        property real lean: trayMenu.leanMax * trayMenu.neckTension
 
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
     }

@@ -13,9 +13,10 @@ PopupWindow {
     property color barColor: barWindow.color
 
     signal outputsRequested()
+    signal screenshotRequested()
 
     property real cardWidth: 370
-    property real pillHeight: 44
+    property real pillHeight: 46
     property real pillSpacing: 12
     property real padding: 20
     property int columns: 2
@@ -101,7 +102,6 @@ PopupWindow {
     property real kStart: 50
 
     property real edgeOverhang: Math.max(bigR, kStart) + 2
-    property real leanMax: 0
     property real springK: 250
     property real springC: 24
     property real timeScale: 1
@@ -258,7 +258,6 @@ PopupWindow {
         property real boxW: panel.cardWidth + panel.edgeOverhang
         property real radius: panel.r + (panel.bigR - panel.r) * panel.bottomTension
         property real k: panel.r + (panel.kStart - panel.r) * panel.neckTension
-        property real lean: panel.leanMax * panel.neckTension
 
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
     }
@@ -304,6 +303,11 @@ PopupWindow {
                             icon: panel.topButtonIcons[0]
                             baseColor: panel.pillColor
                             iconColor: panel.iconColor
+
+                            onClicked: {
+                                panel.open = false
+                                panel.screenshotRequested()
+                            }
                         }
 
                         IconCircleButton {
