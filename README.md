@@ -1,10 +1,11 @@
 # Hyprland dotfiles
+> Gnome inspired Hyprland + Quickshell dots
 
-Stow repo for my Hyprland + Quickshell dotfiles Everything is under one folder so editors and Wakatime see a single project.
+Stow repo for my Hyprland + Quickshell dotfiles. Everything is under one folder so editors and Wakatime see a single project.
 
-![Overview](https://cdn.hackclub.com/01a2293b-fdaa-78b3-8e7f-7686a6b63b78/full.png)
+![Overview](https://cdn.hackclub.com/01a24e44-7d57-7308-a349-fb0fe86d0d68/full.png)
 
-video ![Demo](https://cdn.hackclub.com/01a2293f-5ca3-795c-a604-b8382b9e9816/recording.mp4)
+Video [Demo](https://cdn.hackclub.com/01a2293f-5ca3-795c-a604-b8382b9e9816/recording.mp4)
 
 **Features:**
 - Top panel with:
@@ -15,11 +16,13 @@ video ![Demo](https://cdn.hackclub.com/01a2293f-5ca3-795c-a604-b8382b9e9816/reco
     - Tray icons
         - Right click to open tray menu
     - Quick panel button
-        - Click to open empty quick panel
+        - Click to open quick settings it includes
+            - 3 buttons for various settings/options
+            - 2 sliders, Volume and Brightness can be changed by dragging or using the scroll wheel (Both are wired up to the actual CTL)
+            - 6 buttons for other various options: wifi, bluetooth, DND, power profile, night light, unused spot
+- Screenshot tool opened with Print Screen or screenshot button from Quick Panel (only visual panel)
 
-Demo: 
-
-## filebase
+## File tree
 
 ```
 dotfiles/
@@ -36,16 +39,23 @@ dotfiles/
         │   ├── input.lua
         │   └── monitors.lua
         ├── quickshell/
-        │   ├── shell.qml
+        │   ├── assets/
+        │   │   └── icons/
+        │   │       ├── screenshot-ui-area-symbolic.svg
+        │   │       ├── screenshot-ui-display-symbolic.svg
+        │   │       └── screenshot-ui-window-symbolic.svg
         │   ├── AppResults.qml
         │   ├── AppSearchBar.qml
+        │   ├── BottomPanel.qml
         │   ├── DesktopSwitcher.qml
+        │   ├── IconCircleButton.qml
         │   ├── LiquidNotifications.qml
         │   ├── LiquidPanel.qml
         │   ├── NotificationCard.qml
         │   ├── NotificationsService.qml
         │   ├── QuickPanel.qml
         │   ├── TrayMenu.qml
+        │   ├── shell.qml
         │   └── shaders/
         │       ├── liquid.frag
         │       └── liquid.frag.qsb
