@@ -5,7 +5,7 @@ Stow repo for my Hyprland + Quickshell dotfiles. Everything is under one folder 
 
 ![Overview](https://cdn.hackclub.com/01a24e44-7d57-7308-a349-fb0fe86d0d68/full.png)
 
-Video [Demo](https://cdn.hackclub.com/01a2293f-5ca3-795c-a604-b8382b9e9816/recording.mp4)
+Video [Demo](https://cdn.hackclub.com/01a24e92-99a6-7687-990d-c44d78a363c2/recording.mp4)
 
 **Features:**
 - Top panel with:
