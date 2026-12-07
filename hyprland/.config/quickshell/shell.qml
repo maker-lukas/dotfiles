@@ -236,6 +236,11 @@ import Quickshell.Services.SystemTray
         barWindow: bar
     }
 
+    BottomPanel {
+        id: bottomPanel
+        barWindow: bar
+    }
+
     LiquidNotifications {
         id: notificationPopup
         barWindow: bar
@@ -259,5 +264,15 @@ import Quickshell.Services.SystemTray
             quickPanel.open = false
             panel.toggle()
     }
+    }
+
+    GlobalShortcut {
+        appid: "quickshell"
+        name: "screenshot"
+        onPressed: {
+            panel.open = false
+            quickPanel.open = false
+            bottomPanel.toggle()
+        }
     }
 }

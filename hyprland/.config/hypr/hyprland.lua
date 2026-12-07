@@ -230,6 +230,7 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
 hl.bind(mainMod .. " + SPACE", hl.dsp.global("quickshell:togglePopup"))
+hl.bind("Print", hl.dsp.global("quickshell:screenshot"))
 
 -- Move focus with mainMod + arrow keys
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
@@ -237,11 +238,6 @@ hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
 
--- GNOME-style dynamic workspaces: only workspaces containing windows plus one
--- trailing empty workspace "exist". Empty workspaces between occupied ones are
--- treated as closed, and the remaining ones are numbered contiguously, so an
--- old workspace 5 can become desktop 4. This returns the real Hyprland IDs in
--- the order the desktops are presented (index 1 = desktop 1, etc.).
 local function existingWorkspaceIds()
     local byId = {}
     local highest = 1
