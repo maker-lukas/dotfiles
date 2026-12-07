@@ -250,6 +250,11 @@ import Quickshell.Services.SystemTray
     QuickPanel {
         id: quickPanel
         barWindow: bar
+        onScreenshotRequested: {
+            panel.open = false
+            quickPanel.open = false
+            bottomPanel.open = true
+        }
     }
 
     TrayMenu {
