@@ -1,31 +1,46 @@
 {
-  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
-  "modules": [
-    "title",
-    "separator",
-    "os",
-    "host",
-    "kernel",
-    "uptime",
-    "packages",
-    "shell",
-    "display",
-    "de",
-    "wm",
-    "wmtheme",
-    "theme",
-    "icons",
-    "font",
-    "cursor",
-    "terminal",
-    "cpu",
-    "gpu",
-    "memory",
-    "swap",
-    "disk",
-    "battery",
-    "poweradapter",
-    "break",
-    "colors"
-  ]
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "general": {
+        "preload": {
+            "lua": "dofile('/home/lukas/.config/fastfetch/helpers.lua')"
+        }
+    },
+    "logo": {
+        "type": "small",
+        "source": "arch",
+        "padding": { "left": 4, "right": 4, "top": 3 }
+    },
+    "display": {
+        "key": { "type": "none" },
+        "separator": ""
+    },
+    "modules": [
+        { "type": "title", "format": "lua:return col('36', (...).userName) .. col('90', '@') .. col('39', (...).hostName)" },
+        { "type": "datetime", "format": "lua:local a=...; return col('90', a.weekdayShort .. ' · ' .. a.dayPretty .. '.' .. a.monthPretty .. '.' .. a.yearShort .. ' · ' .. a.hour12 .. ':' .. a.minutePretty .. ' ' .. a.amPm)" },
+        "break",
+
+        { "type": "custom", "format": "lua:return ff_top('system', 25)" },
+        { "type": "os", "format": "lua:return ff_row('󰣇', (...).prettyName, 21)" },
+        { "type": "kernel", "format": "lua:return ff_row('', (...).release, 21)" },
+        { "type": "wm", "format": "lua:return ff_row('', (...).prettyName, 21)" },
+        { "type": "shell", "format": "lua:return ff_row('', (...).exeName, 21)" },
+        { "type": "packages", "format": "lua:return ff_row('󰏖', (...).pacman .. col('90', ' pkgs'), 21)" },
+        { "type": "custom", "format": "lua:return ff_bot(25)" },
+        "break",
+
+        { "type": "custom", "format": "lua:return ff_top('hardware', 25)" },
+        { "type": "cpu", "format": "lua:return ff_row('', ff_cpu((...).name), 21)" },
+        { "type": "gpu", "format": "lua:return ff_row('󰢮', (...).name, 21)" },
+        { "type": "memory", "format": "lua:local a=...; return ff_mem(a.used, a.total, a.percentage)" },
+        { "type": "disk", "format": "lua:local a=...; age_days=a.days; age_hours=a.hours; return ff_disk(a.sizeUsed, a.sizeTotal, a.sizePercentage)" },
+        { "type": "custom", "format": "lua:return ff_bot(25)" },
+        "break",
+
+        { "type": "custom", "format": "lua:return ff_top('time', 25)" },
+        { "type": "uptime", "format": "lua:return ff_row('', (...).formatted, 21)" },
+        { "type": "custom", "format": "lua:return ff_row('', age_days .. 'd ' .. age_hours .. 'h', 21)" },
+        { "type": "custom", "format": "lua:return ff_time('', 23)" },
+        { "type": "custom", "format": "lua:return ff_time(ff_dots(), 23)" },
+        { "type": "custom", "format": "lua:return ff_bot(25)" }
+    ]
 }
