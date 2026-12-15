@@ -31,6 +31,9 @@ dotfiles/
 │   └── .config/
 │       └── fastfetch/
 │           └── config.jsonc
+├── hyfetch/
+│   └── .config/
+│       └── hyfetch.json
 └── hyprland/
     └── .config/
         ├── hypr/
@@ -66,7 +69,8 @@ dotfiles/
 Each package mirrors `$HOME/.config`, so a file at
 `hyprland/.config/hypr/hyprland.lua` is linked to `~/.config/hypr/hyprland.lua`,
 and `fastfetch/.config/fastfetch/config.jsonc` is linked to
-`~/.config/fastfetch/config.jsonc`.
+`~/.config/fastfetch/config.jsonc`. Single files work the same way:
+`hyfetch/.config/hyfetch.json` is linked to `~/.config/hyfetch.json`.
 
 Hyprland 0.57+ reads `hyprland.lua` and ignores `hyprland.conf`, so there is
 intentionally no `hyprland.conf` in this repo.
