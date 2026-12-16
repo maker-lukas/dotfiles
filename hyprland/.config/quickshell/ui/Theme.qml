@@ -2,15 +2,24 @@ import QtQuick
 import "."
 
 QtObject {
-    component Colors: QtObject {
-        readonly property color notch: Qt.rgba(
-            Accent.background.r,
-            Accent.background.g,
-            Accent.background.b,
-            1 - Accent.backgroundTransparency
-        )
-        readonly property color primaryText: "#ECECEF"
-    }
+component Colors: QtObject {
+    readonly property color notch: Qt.rgba(
+        Accent.background.r,
+        Accent.background.g,
+        Accent.background.b,
+        1 - Accent.backgroundTransparency
+    )
+    readonly property color notchHover: Qt.rgba(
+        primaryText.r,
+        primaryText.g,
+        primaryText.b,
+        0.15
+    )
+    readonly property color primaryText: "#ECECEF"
+    readonly property color secondaryText: "#83838C"
+    readonly property color accent: Accent.color
+    readonly property color outlineVariant: "#3A3F42"
+}
 
     component Radius: QtObject {
         readonly property int xs: 8

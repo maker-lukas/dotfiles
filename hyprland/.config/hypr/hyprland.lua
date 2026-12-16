@@ -299,7 +299,10 @@ for i = 1, 10 do
     end)
     hl.bind(mainMod .. " + SHIFT + " .. key, function()
         local ids = existingWorkspaceIds()
-        hl.dispatch(hl.dsp.window.move({ workspace = ids[i] or i }))
+        local target = ids[i]
+        if target then
+            hl.dispatch(hl.dsp.window.move({ workspace = target }))
+        end
     end)
 end
 

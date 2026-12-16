@@ -21,7 +21,7 @@ Item {
     Text {
         id: label
         anchors.centerIn: parent
-        text: Qt.formatTime(root.now, "HH:mm AP")
+        text: Qt.formatTime(root.now, "h:mm AP")
         color: theme.colors.primaryText
         font.family: Fonts.text
         font.pixelSize: theme.typography.body
