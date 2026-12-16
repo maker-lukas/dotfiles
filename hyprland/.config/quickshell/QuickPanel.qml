@@ -88,13 +88,30 @@ PopupWindow {
     readonly property real audioVolume: audioReady ? audioSink.audio.volume : 0.35
     property real screenBrightness: 0.72
 
+    property string submenuMode: "strech" // "stretch" or "overlay"
+    readonly property bool submenuOverlay: submenuMode === "overlay"
+    property string activeSubmenu: ""
+    readonly property bool submenuOpen: activeSubmenu !== ""
+    property real submenuHeight: 120
+    property real submenuExt: 0
+    readonly property real submenuBlockHeight: sliderSpacing + submenuHeight
+    readonly property real submenuReveal: submenuBlockHeight > 0
+        ? Math.max(0, Math.min(1, submenuExt / submenuBlockHeight)) : 0
+    readonly property real stretchSubmenuExt: submenuOverlay ? 0 : submenuExt
+
     readonly property int rows: Math.ceil(pillCount / columns)
     readonly property real spheresHeight: sphereSize
     readonly property real sliderRowHeight: Math.max(sliderHeight, iconSize)
-    readonly property real slidersHeight: sliderCount * sliderRowHeight + (sliderCount - 1) * sliderSpacing
+    readonly property real baseSlidersHeight: sliderCount * sliderRowHeight
+        + (sliderCount - 1) * sliderSpacing
     readonly property real pillsHeight: rows * pillHeight + (rows - 1) * pillSpacing
-    readonly property real cardHeight: spheresHeight + spheresToSlidersGap + slidersHeight
-        + slidersToPillsGap + pillsHeight + 2 * padding
+    readonly property real baseCardHeight: spheresHeight + spheresToSlidersGap
+        + baseSlidersHeight + slidersToPillsGap + pillsHeight + 2 * padding
+    readonly property real cardHeight: baseCardHeight + stretchSubmenuExt
+    readonly property real submenuOverlayY: spheresHeight + spheresToSlidersGap
+        + sliderRowHeight + sliderSpacing
+    readonly property real submenuOverlayHeight: Math.max(0,
+        baseCardHeight - 2 * padding - submenuOverlayY)
     property real leftGutter: 120
 
     property real r: 16
@@ -109,13 +126,14 @@ PopupWindow {
     property real bottomFinish: 1
 
     property bool open: false
-    property real ext: rest
+    property real openExt: rest
     property real vel: 0
     property bool animating: false
     property real closedAt: 0
 
+    readonly property real ext: openExt + stretchSubmenuExt
     readonly property real rest: -(kStart + 2)
-    readonly property real prog: Math.max(0, Math.min(1, ext / cardHeight))
+    readonly property real prog: Math.max(0, Math.min(1, openExt / baseCardHeight))
     readonly property real neckTension: 1 - Math.pow(prog, filletEase)
     readonly property real bottomTension: 1 - ss(0, bottomFinish, prog)
 
@@ -129,6 +147,10 @@ PopupWindow {
         else if (Date.now() - closedAt > 250) open = true
     }
 
+    function toggleSubmenu(name) {
+        activeSubmenu = activeSubmenu === name ? "" : name
+    }
+
     function toggleMute() {
         if (audioReady)
             audioSink.audio.muted = !audioSink.audio.muted
@@ -136,6 +158,14 @@ PopupWindow {
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
+    }
+
+    NumberAnimation {
+        id: submenuExtAnim
+        target: panel
+        property: "submenuExt"
+        duration: 200
+        easing.type: Easing.InOutCubic
     }
 
     property real _lastWrittenBrightness: -1
@@ -207,25 +237,32 @@ PopupWindow {
 
     onOpenChanged: {
         animating = true
-        if (!open)
+        if (!open) {
             closedAt = Date.now()
+            activeSubmenu = ""
+        }
+    }
+
+    onSubmenuOpenChanged: {
+        submenuExtAnim.to = submenuOpen ? submenuBlockHeight : 0
+        submenuExtAnim.restart()
     }
 
     FrameAnimation {
         running: panel.animating
         onTriggered: {
             const dt = Math.min(frameTime, 0.033) * panel.timeScale
-            const target = panel.open ? panel.cardHeight : panel.rest - 40
+            const target = panel.open ? panel.baseCardHeight : panel.rest - 40
 
-            panel.vel += (panel.springK * (target - panel.ext) - panel.springC * panel.vel) * dt
-            panel.ext += panel.vel * dt
+            panel.vel += (panel.springK * (target - panel.openExt) - panel.springC * panel.vel) * dt
+            panel.openExt += panel.vel * dt
 
-            if (panel.open && Math.abs(panel.vel) < 0.5 && Math.abs(panel.ext - panel.cardHeight) < 0.2) {
-                panel.ext = panel.cardHeight
+            if (panel.open && Math.abs(panel.vel) < 0.5 && Math.abs(panel.openExt - panel.baseCardHeight) < 0.2) {
+                panel.openExt = panel.baseCardHeight
                 panel.vel = 0
                 panel.animating = false
-            } else if (!panel.open && panel.ext <= panel.rest) {
-                panel.ext = panel.rest
+            } else if (!panel.open && panel.openExt <= panel.rest) {
+                panel.openExt = panel.rest
                 panel.vel = 0
                 panel.animating = false
             }
@@ -238,7 +275,7 @@ PopupWindow {
     anchor.rect.x: barWindow.width - leftGutter - cardWidth
     anchor.rect.y: barWindow.height - 1
     implicitWidth: leftGutter + cardWidth + edgeOverhang
-    implicitHeight: cardHeight * 1.25
+    implicitHeight: (baseCardHeight + submenuBlockHeight) * 1.25
     color: "transparent"
 
     mask: Region {
@@ -286,13 +323,14 @@ PopupWindow {
                 anchors.fill: parent
                 anchors.margins: panel.padding
 
-                ColumnLayout {
+                Item {
                     anchors.fill: parent
-                    spacing: 0
 
                     RowLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: panel.spheresHeight
+                        x: 0
+                        y: 0
+                        width: parent.width
+                        height: panel.spheresHeight
                         spacing: panel.sphereSpacing
 
                         IconCircleButton {
@@ -336,13 +374,11 @@ PopupWindow {
                     }
 
                     Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: panel.spheresToSlidersGap
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: panel.sliderSpacing
+                        id: slidersArea
+                        x: 0
+                        y: panel.spheresHeight + panel.spheresToSlidersGap
+                        width: parent.width
+                        height: panel.baseSlidersHeight + panel.stretchSubmenuExt
 
                         Repeater {
                             model: [
@@ -381,11 +417,21 @@ PopupWindow {
                                     return Quickshell.iconPath("display-brightness-symbolic")
                                 }
 
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: panel.sliderRowHeight
+                                width: slidersArea.width
+                                height: slider.kind === "volume"
+                                    ? panel.sliderRowHeight + panel.stretchSubmenuExt
+                                    : panel.sliderRowHeight
+                                y: slider.kind === "volume"
+                                    ? 0
+                                    : panel.sliderRowHeight + panel.stretchSubmenuExt + panel.sliderSpacing
 
                                 RowLayout {
-                                    anchors.fill: parent
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        top: parent.top
+                                    }
+                                    height: panel.sliderRowHeight
                                     spacing: panel.iconSliderSpacing
 
                                     Item {
@@ -459,10 +505,15 @@ PopupWindow {
                                         Layout.preferredWidth: panel.iconSize
                                         Layout.preferredHeight: panel.iconSize
                                         Layout.alignment: Qt.AlignVCenter
-                                        opacity: outputsArea.containsMouse ? 1 : 0.85
+                                        opacity: outputsArea.containsMouse || panel.submenuOpen ? 1 : 0.85
+                                        rotation: panel.submenuOpen ? 90 : 0
 
                                         Behavior on opacity {
                                             NumberAnimation { duration: 100 }
+                                        }
+
+                                        Behavior on rotation {
+                                            NumberAnimation { duration: 140 }
                                         }
 
                                         Image {
@@ -485,9 +536,22 @@ PopupWindow {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: panel.outputsRequested()
+                                            onClicked: {
+                                                panel.outputsRequested()
+                                                panel.toggleSubmenu("audioOutputs")
+                                            }
                                         }
                                     }
+                                }
+
+                                Item {
+                                    id: submenuContainer
+                                    visible: slider.kind === "volume" && !panel.submenuOverlay && panel.submenuExt > 0
+                                    x: 0
+                                    y: panel.sliderRowHeight
+                                    width: parent.width
+                                    height: visible ? panel.submenuExt : 0
+                                    clip: true
                                 }
 
                                 function setValue(px) {
@@ -525,14 +589,13 @@ PopupWindow {
                         }
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: panel.slidersToPillsGap
-                    }
-
                     GridLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: panel.pillsHeight
+                        x: 0
+                        y: panel.spheresHeight + panel.spheresToSlidersGap
+                            + panel.baseSlidersHeight + panel.stretchSubmenuExt
+                            + panel.slidersToPillsGap
+                        width: parent.width
+                        height: panel.pillsHeight
                         columns: panel.columns
                         rowSpacing: panel.pillSpacing
                         columnSpacing: panel.pillSpacing
@@ -567,6 +630,29 @@ PopupWindow {
                                 }
                             }
                         }
+                    }
+                }
+
+                Item {
+                    id: submenuOverlayItem
+                    visible: panel.submenuOverlay && panel.submenuExt > 0
+                    z: 10
+                    x: 0
+                    y: panel.submenuOverlayY
+                    width: parent.width
+                    height: visible ? panel.submenuOverlayHeight * panel.submenuReveal : 0
+                    clip: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: panel.barColor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.AllButtons
+                        hoverEnabled: true
+                        onWheel: wheel => wheel.accepted = true
                     }
                 }
             }
