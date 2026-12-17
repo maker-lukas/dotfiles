@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../ui"
+import "../../services"
 
 Scope {
     id: root
@@ -17,13 +18,18 @@ Scope {
 
     readonly property real contentWidth: root.view === "launcher"
         ? launcherView.implicitWidth + theme.spacing.lg * 2
-        : Math.max(theme.notch.idleWidth, idleView.implicitWidth)
+        : root.view === "media"
+            ? mediaView.implicitWidth + theme.spacing.lg * 2
+            : Math.max(theme.notch.idleWidth, idleView.implicitWidth)
 
     readonly property real contentHeight: root.view === "launcher"
         ? launcherView.implicitHeight + theme.spacing.lg * 2
-        : theme.notch.idleHeight
+        : root.view === "media"
+            ? mediaView.implicitHeight + theme.spacing.lg * 2
+            : theme.notch.idleHeight
 
     Theme { id: theme }
+    Media { id: mediaService }
 
     PanelWindow {
         anchors {
@@ -39,7 +45,6 @@ Scope {
         WlrLayershell.layer: WlrLayer.Bottom
     }
 
-    // Catches clicks outside the island while it is open.
     PanelWindow {
         id: outside
 
@@ -135,7 +140,9 @@ Scope {
                     id: idleView
                     anchors.fill: parent
                     visible: root.view === "idle"
+                    media: mediaService
                     onClockClicked: root.show("launcher")
+                    onMediaClicked: root.show("media")
                 }
 
                 LauncherView {
@@ -146,6 +153,18 @@ Scope {
                     anchors.topMargin: theme.spacing.lg
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.view === "launcher"
+                    onCloseRequested: root.show("idle")
+                }
+
+                MediaView {
+                    id: mediaView
+                    width: implicitWidth
+                    height: implicitHeight
+                    anchors.top: parent.top
+                    anchors.topMargin: theme.spacing.lg
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.view === "media"
+                    player: mediaService.player
                     onCloseRequested: root.show("idle")
                 }
             }

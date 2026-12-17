@@ -7,7 +7,7 @@ Item {
     id: root
 
     property bool active: false
-    property int barCount: 9
+    property int barCount: 12
     property int barWidth: 3
     property int barGap: 2
     property int maxHeight: 20
@@ -65,7 +65,7 @@ Item {
 
                 Behavior on height {
                     NumberAnimation {
-                        duration: 90
+                        duration: 35
                         easing.type: Easing.OutCubic
                     }
                 }
