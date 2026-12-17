@@ -5,6 +5,8 @@ import "../../services"
 Item {
     id: root
 
+    signal clockClicked()
+
     implicitWidth: row.implicitWidth + theme.spacing.lg * 2
     implicitHeight: theme.notch.idleHeight
 
@@ -22,9 +24,10 @@ Item {
             visible: media.active
             player: media.player
         }
-        
+
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
+            visible: media.active
             width: 1
             height: 14
             color: theme.colors.notchHover
@@ -32,6 +35,7 @@ Item {
 
         Clock {
             anchors.verticalCenter: parent.verticalCenter
+            onClicked: root.clockClicked()
         }
 
         Rectangle {

@@ -4,10 +4,12 @@ import "../../ui"
 Item {
     id: root
 
+    signal clicked()
+
     property date now: new Date()
 
     implicitWidth: label.implicitWidth
-    implicitHeight: label.implicitHeight
+    implicitHeight: theme.notch.idleHeight
 
     Theme { id: theme }
 
@@ -26,6 +28,13 @@ Item {
         font.family: Fonts.text
         font.pixelSize: theme.typography.body
         font.weight: Font.Bold
-        font.features: { "tnum" : 1 }
+        font.features: { "tnum": 1 }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 }
