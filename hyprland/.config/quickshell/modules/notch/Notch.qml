@@ -8,28 +8,84 @@ import "../../services"
 Scope {
     id: root
 
-    property string view: "idle"
+    property string page: ""
 
-    function show(next) {
-        root.view = next
+    property string hud: ""
+
+    property bool mediaHold: false
+
+    readonly property bool mediaPlaying: mediaService.player !== null
+        && mediaService.player.isPlaying
+
+    readonly property string activity: (root.mediaPlaying || root.mediaHold)
+        ? "mediaCompact"
+        : ""
+
+    onMediaPlayingChanged: {
+        if (root.mediaPlaying) {
+            mediaHideTimer.stop()
+            root.mediaHold = true
+        } else if (root.mediaHold) {
+            mediaHideTimer.restart()
+        }
     }
 
-    readonly property bool expanded: root.view !== "idle"
+    Component.onCompleted: if (root.mediaPlaying) root.mediaHold = true
 
-    readonly property real contentWidth: root.view === "launcher"
-        ? launcherView.implicitWidth + theme.spacing.lg * 2
-        : root.view === "media"
-            ? mediaView.implicitWidth + theme.spacing.lg * 2
-            : Math.max(theme.notch.idleWidth, idleView.implicitWidth)
+    readonly property string view: root.hud !== ""
+        ? root.hud
+        : root.page !== ""
+            ? root.page
+            : root.activity !== "" ? root.activity : "idle"
 
-    readonly property real contentHeight: root.view === "launcher"
-        ? launcherView.implicitHeight + theme.spacing.lg * 2
-        : root.view === "media"
-            ? mediaView.implicitHeight + theme.spacing.lg * 2
-            : theme.notch.idleHeight
+    readonly property bool overlay: root.hud !== "" || root.page !== ""
+
+    function openPage(next) {
+        root.hud = ""
+        root.page = next
+    }
+
+    function closePage() {
+        root.page = ""
+        root.hud = ""
+    }
+
+    function toggleLauncher() {
+        if (root.page === "launcher")
+            root.closePage()
+        else
+            root.openPage("launcher")
+    }
+
+    readonly property real contentWidth: {
+        if (root.view === "launcher")
+            return launcherView.implicitWidth + theme.spacing.lg * 2
+        if (root.view === "media")
+            return mediaView.implicitWidth + theme.spacing.lg * 2
+        if (root.view === "mediaCompact")
+            return Math.max(theme.notch.idleWidth, mediaCompact.implicitWidth)
+        return Math.max(theme.notch.idleWidth, idleView.implicitWidth)
+    }
+
+    readonly property real contentHeight: {
+        if (root.view === "launcher")
+            return launcherView.implicitHeight + theme.spacing.lg * 2
+        if (root.view === "media")
+            return mediaView.implicitHeight + theme.spacing.lg * 2
+        return theme.notch.idleHeight
+    }
 
     Theme { id: theme }
     Media { id: mediaService }
+
+    Timer {
+        id: mediaHideTimer
+        interval: 2500
+        onTriggered: {
+            if (!root.mediaPlaying)
+                root.mediaHold = false
+        }
+    }
 
     PanelWindow {
         anchors {
@@ -48,7 +104,7 @@ Scope {
     PanelWindow {
         id: outside
 
-        visible: root.expanded
+        visible: root.overlay
         anchors {
             top: true
             bottom: true
@@ -75,7 +131,7 @@ Scope {
             id: outsideArea
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onPressed: root.show("idle")
+            onPressed: root.closePage()
         }
     }
 
@@ -127,7 +183,7 @@ Scope {
                 anchors.fill: parent
                 fillColor: theme.colors.notch
                 flare: theme.notch.flare
-                bottomRadius: root.expanded ? 28 : theme.radius.md
+                bottomRadius: root.overlay ? 28 : theme.radius.md
             }
 
             Item {
@@ -140,9 +196,16 @@ Scope {
                     id: idleView
                     anchors.fill: parent
                     visible: root.view === "idle"
-                    media: mediaService
-                    onClockClicked: root.show("launcher")
-                    onMediaClicked: root.show("media")
+                    onClockClicked: root.openPage("launcher")
+                }
+
+                MediaCompact {
+                    id: mediaCompact
+                    anchors.fill: parent
+                    visible: root.view === "mediaCompact"
+                    player: mediaService.player
+                    onOpened: root.openPage("media")
+                    onClockClicked: root.openPage("launcher")
                 }
 
                 LauncherView {
@@ -153,7 +216,7 @@ Scope {
                     anchors.topMargin: theme.spacing.lg
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.view === "launcher"
-                    onCloseRequested: root.show("idle")
+                    onCloseRequested: root.closePage()
                 }
 
                 MediaView {
@@ -165,16 +228,16 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.view === "media"
                     player: mediaService.player
-                    onCloseRequested: root.show("idle")
+                    onCloseRequested: root.closePage()
                 }
             }
         }
     }
 
     GlobalShortcut {
-    appid: "quickshell"
-    name: "togglePopup"
+        appid: "quickshell"
+        name: "togglePopup"
 
-    onPressed: root.show(root.view === "launcher" ? "idle" : "launcher")
+        onPressed: root.toggleLauncher()
     }
 }

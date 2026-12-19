@@ -7,7 +7,7 @@ Item {
     id: root
 
     property bool active: false
-    property int barCount: 12
+    property int barCount: 6
     property int barWidth: 3
     property int barGap: 2
     property int maxHeight: 20
@@ -54,14 +54,18 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.barWidth
 
-                // Even heights: value 0..1 maps to 0..maxHeight in steps of 2.
                 height: Math.max(
                     root.minHeight,
                     Math.round((root.values[index] || 0) * root.maxHeight / 2) * 2
                 )
 
                 radius: width / 2
-                color: theme.colors.accent
+                // color: "#E877C2"
+
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#E877C2" }
+                    GradientStop { position: 1.0; color: "#470a45" }
+                }
 
                 Behavior on height {
                     NumberAnimation {

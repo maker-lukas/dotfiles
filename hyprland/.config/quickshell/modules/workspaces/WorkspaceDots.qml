@@ -91,7 +91,7 @@ Item {
                 height: switcher.dotSize
                 radius: switcher.dotSize / 2
 
-                color: isActive ? theme.colors.accent : theme.colors.primaryText
+                color: isActive ? "white" : "white"
                 opacity: isActive ? 1 : mouse.containsMouse ? 0.55 : 0.25
 
                 Behavior on width {

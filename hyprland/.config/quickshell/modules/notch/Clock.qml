@@ -27,7 +27,7 @@ Item {
         color: theme.colors.primaryText
         font.family: Fonts.text
         font.pixelSize: theme.typography.body
-        font.weight: Font.Bold
+        font.variableAxes: ({ "wght": 800 })
         font.features: { "tnum": 1 }
     }
 

@@ -2,7 +2,9 @@
 
 import Quickshell
 import "modules/notch"
+import "modules/workspaces"
 
 ShellRoot {
-    Notch{}
+    Notch {}
+    WorkspacePill {}
 }
