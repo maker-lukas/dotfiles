@@ -152,7 +152,7 @@ Scope {
 
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "notch"
-        WlrLayershell.keyboardFocus: root.view === "launcher"
+        WlrLayershell.keyboardFocus: root.view === "launcher" || root.view === "media"
             ? WlrKeyboardFocus.Exclusive
             : WlrKeyboardFocus.None
 

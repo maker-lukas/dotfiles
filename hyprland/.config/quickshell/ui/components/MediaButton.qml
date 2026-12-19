@@ -13,18 +13,6 @@ Item {
     width: 38
     height: 38
 
-    Theme { id: theme }
-
-    Rectangle {
-        anchors.fill: parent
-        radius: width / 2
-        color: mouse.containsMouse ? theme.colors.notchHover : "transparent"
-
-        Behavior on color {
-            ColorAnimation { duration: theme.animation.fast }
-        }
-    }
-
     Icon {
         anchors.centerIn: parent
         name: root.icon
@@ -33,7 +21,6 @@ Item {
     }
 
     MouseArea {
-        id: mouse
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor

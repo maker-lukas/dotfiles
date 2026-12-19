@@ -1,16 +1,20 @@
 import QtQuick
-import Quickshell.Services.Mpris
+import Quickshell
 import Quickshell.Widgets
 import "../../ui"
 import "../../ui/components"
 
-Item {
+FocusScope {
     id: root
 
     property var player: null
     property int tick: 0
+    property bool scrubbing: false
+    property real scrubRatio: 0
+    property real pendingRatio: -1
 
     signal closeRequested()
+    signal deviceRequested()
 
     readonly property real progressRatio: {
         root.tick
@@ -22,16 +26,92 @@ Item {
         return Math.max(0, Math.min(1, player.position / len))
     }
 
+    readonly property real displayRatio: scrubbing
+        ? scrubRatio
+        : pendingRatio >= 0 ? pendingRatio : progressRatio
+
+    readonly property var meta: root.player && root.player.metadata
+        ? root.player.metadata
+        : ({})
+
     readonly property string artistText: {
-        if (!player)
+        if (!root.player)
             return ""
-        if (player.trackArtist)
-            return player.trackArtist
-        return (player.trackArtists || []).join(", ")
+        const raw = root.meta["xesam:artist"]
+        if (Array.isArray(raw) && raw.length > 0)
+            return raw.join(", ")
+        if (raw && typeof raw === "string")
+            return raw
+        if (root.player.trackArtist)
+            return root.player.trackArtist
+        return (root.player.trackArtists || []).join(", ")
     }
 
-    implicitWidth: 408
+    readonly property string xesamUrl: String(root.meta["xesam:url"] || "")
+    readonly property string rawTrackId: String(root.meta["mpris:trackid"] || "")
+
+    readonly property string spotifyTrackId: {
+        let m = root.rawTrackId.match(/\/com\/spotify\/track\/([A-Za-z0-9]+)/)
+        if (m)
+            return m[1]
+        m = root.xesamUrl.match(/open\.spotify\.com\/track\/([A-Za-z0-9]+)/)
+        if (m)
+            return m[1]
+        return ""
+    }
+
+    readonly property bool isAd: root.rawTrackId.includes("/ad/")
+    readonly property bool isSpotify: root.spotifyTrackId !== ""
+        || /spotify/i.test(((root.player && root.player.identity) || "")
+            + " " + ((root.player && root.player.desktopEntry) || ""))
+
+    readonly property string titleUrl: {
+        if (!root.player || root.isAd)
+            return ""
+        if (root.spotifyTrackId)
+            return "spotify:track:" + root.spotifyTrackId
+        if (/^(https?:\/\/|file:\/\/)/.test(root.xesamUrl))
+            return root.xesamUrl
+        const title = (root.player && root.player.trackTitle) || ""
+        const q = (title + " " + root.artistText).trim()
+        return q ? "https://www.google.com/search?q=" + encodeURIComponent(q) : ""
+    }
+
+    readonly property string artistUrl: {
+        if (!root.player || root.isAd || root.artistText.length === 0)
+            return ""
+        if (root.isSpotify) {
+            return "spotify:search:"
+                + encodeURIComponent(root.artistText).replace(/%20/g, "+")
+        }
+        return "https://www.google.com/search?q=" + encodeURIComponent(root.artistText)
+    }
+
+    function openLink(url) {
+        if (!url)
+            return
+        if (url.startsWith("spotify:"))
+            Quickshell.execDetached(["/usr/bin/spotify", "--uri=" + url])
+        else
+            Quickshell.execDetached(["/usr/bin/xdg-open", url])
+        root.closeRequested()
+    }
+
+    implicitWidth: 308
     implicitHeight: 158
+
+    focus: true
+
+    onVisibleChanged: {
+        if (visible)
+            Qt.callLater(() => root.forceActiveFocus())
+    }
+
+    Keys.onEscapePressed: root.closeRequested()
+    Keys.onSpacePressed: {
+        if (root.player && root.player.canTogglePlaying)
+            root.player.togglePlaying()
+    }
 
     Theme { id: theme }
 
@@ -44,45 +124,59 @@ Item {
         return m + ":" + (s < 10 ? "0" : "") + s
     }
 
-    function remainingText() {
-        if (!player || !player.lengthSupported)
-            return ""
-        return "-" + formatTime(Math.max(0, player.length - player.position))
+    function currentPosition() {
+        const _tick = root.tick
+        if (!player)
+            return 0
+        if (scrubbing && player.lengthSupported)
+            return scrubRatio * player.length
+        if (pendingRatio >= 0 && player.lengthSupported)
+            return pendingRatio * player.length
+        return player.position
     }
 
-    function cycleLoop() {
-        if (!player || !player.loopSupported)
-            return
-        player.loopState = player.loopState === MprisLoopState.None
-            ? MprisLoopState.Track
-            : player.loopState === MprisLoopState.Track
-                ? MprisLoopState.Playlist
-                : MprisLoopState.None
-    }
-
-    function seekAt(px, width) {
-        if (!player || !player.canSeek || !player.lengthSupported || !(width > 0))
+    function checkSeekSettled() {
+        if (pendingRatio < 0 || !player || !player.lengthSupported)
             return
         const len = player.length
         if (!(len > 0))
             return
-        const target = Math.max(0, Math.min(1, px / width)) * len
-        player.seek(target - player.position)
+        if (Math.abs(player.position / len - pendingRatio) < 0.015)
+            pendingRatio = -1
+    }
+
+    function remainingText() {
+        if (!player || !player.lengthSupported)
+            return ""
+        return "-" + formatTime(Math.max(0, player.length - root.currentPosition()))
     }
 
     Timer {
-        interval: 500
+        interval: 16
         repeat: true
         running: root.visible && root.player !== null && root.player.isPlaying
-        onTriggered: root.tick++
+        onTriggered: {
+            root.tick++
+            root.checkSeekSettled()
+        }
     }
 
-    // Artwork
+    Timer {
+        id: seekSettle
+        interval: 700
+        onTriggered: {
+            root.pendingRatio = -1
+            root.tick++
+        }
+    }
+
     ClippingRectangle {
         id: art
-        width: 64
-        height: 64
-        radius: 14
+        x: 0
+        y: 6.2
+        width: 59.6
+        height: 59.6
+        radius: 12
         color: Qt.rgba(
             theme.colors.primaryText.r,
             theme.colors.primaryText.g,
@@ -102,50 +196,90 @@ Item {
             anchors.centerIn: parent
             visible: cover.status !== Image.Ready
             name: "audio-x-generic-symbolic"
-            size: 24
+            size: 22
             color: theme.colors.secondaryText
         }
     }
 
-    // Title / artist
     Column {
-        x: art.width + theme.spacing.lg
-        y: 4
-        width: root.width - x - wave.width - theme.spacing.md
-        spacing: 2
+        x: art.width + 8.825
+        y: 17.24
+        width: root.width - x - wave.width - 10
+        spacing: 2.5
 
-        Text {
+        Item {
             width: parent.width
-            text: root.player
-                ? root.player.trackTitle || root.player.identity || "Unknown title"
-                : ""
-            color: theme.colors.primaryText
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            font.family: Fonts.text
-            font.pixelSize: theme.typography.heading2
-            font.variableAxes: ({ "wght": 700 })
+            height: titleText.implicitHeight
+
+            Text {
+                id: titleText
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                text: root.player
+                    ? root.player.trackTitle || root.player.identity || "Unknown title"
+                    : ""
+                color: theme.colors.primaryText
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: Fonts.text
+                font.pixelSize: 18
+                font.variableAxes: ({ "wght": 600 })
+                font.underline: titleMouse.containsMouse && root.titleUrl !== ""
+            }
+
+            MouseArea {
+                id: titleMouse
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(titleText.implicitWidth, titleText.width)
+                height: parent.height
+                hoverEnabled: true
+                enabled: root.titleUrl !== ""
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.openLink(root.titleUrl)
+            }
         }
 
-        Text {
+        Item {
             width: parent.width
-            visible: text.length > 0
-            text: root.artistText
-            color: theme.colors.secondaryText
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            font.family: Fonts.text
-            font.pixelSize: theme.typography.body
-            font.variableAxes: ({ "wght": 400 })
+            height: artistText.implicitHeight
+            visible: root.artistText.length > 0
+
+            Text {
+                id: artistText
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                text: root.artistText
+                color: theme.colors.secondaryText
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: Fonts.text
+                font.pixelSize: 12
+                font.variableAxes: ({ "wght": 400 })
+                font.underline: artistMouse.containsMouse && root.artistUrl !== ""
+            }
+
+            MouseArea {
+                id: artistMouse
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(artistText.implicitWidth, artistText.width)
+                height: parent.height
+                hoverEnabled: true
+                enabled: root.artistUrl !== ""
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.openLink(root.artistUrl)
+            }
         }
     }
 
-    // Small playing wave top-right
     MediaVisualizer {
         id: wave
         anchors.top: parent.top
+        anchors.topMargin: 6.2
         anchors.right: parent.right
-        anchors.topMargin: 8
         barCount: 6
         barWidth: 3
         barGap: 2
@@ -159,24 +293,23 @@ Item {
         }
     }
 
-    // Progress row
     Item {
         id: progressBlock
         x: 0
-        y: art.height + 18
+        y: 84.73
         width: root.width
-        height: 18
+        height: 14
 
         Text {
             id: elapsed
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            text: root.formatTime(root.player ? root.player.position : 0)
+            text: root.formatTime(root.currentPosition())
             color: theme.colors.secondaryText
             font.family: Fonts.text
-            font.pixelSize: theme.typography.status
-            font.features: { "tnum": 1 }
+            font.pixelSize: 12
             font.variableAxes: ({ "wght": 500 })
+            font.features: { "tnum": 1 }
         }
 
         Text {
@@ -186,19 +319,19 @@ Item {
             text: root.remainingText()
             color: theme.colors.secondaryText
             font.family: Fonts.text
-            font.pixelSize: theme.typography.status
-            font.features: { "tnum": 1 }
+            font.pixelSize: 12
             font.variableAxes: ({ "wght": 500 })
+            font.features: { "tnum": 1 }
         }
 
         Item {
             id: barArea
             anchors.left: elapsed.right
             anchors.right: remaining.left
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            height: 18
+            height: 14
 
             Rectangle {
                 id: trackBg
@@ -209,7 +342,7 @@ Item {
                 color: theme.colors.notchHover
 
                 Rectangle {
-                    width: trackBg.width * root.progressRatio
+                    width: trackBg.width * root.displayRatio
                     height: parent.height
                     radius: parent.radius
                     color: theme.colors.primaryText
@@ -221,33 +354,67 @@ Item {
                 enabled: root.player !== null && root.player.canSeek
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
 
-                onPressed: event => root.seekAt(event.x, barArea.width)
+                onPressed: event => {
+                    if (!enabled)
+                        return
+                    seekSettle.stop()
+                    root.pendingRatio = -1
+                    root.scrubbing = true
+                    root.scrubRatio = Math.max(0, Math.min(1, event.x / barArea.width))
+                }
+
                 onPositionChanged: event => {
-                    if (pressed)
-                        root.seekAt(event.x, barArea.width)
+                    if (!pressed || !root.scrubbing)
+                        return
+                    root.scrubRatio = Math.max(0, Math.min(1, event.x / barArea.width))
+                }
+
+                onReleased: event => {
+                    if (!root.scrubbing)
+                        return
+                    const ratio = root.scrubRatio
+                    root.scrubbing = false
+                    if (root.player && root.player.canSeek && root.player.lengthSupported) {
+                        const target = ratio * root.player.length
+                        root.pendingRatio = ratio
+                        root.player.seek(target - root.player.position)
+                        seekSettle.restart()
+                    }
+                    root.tick++
+                }
+
+                onCanceled: {
+                    root.scrubbing = false
+                    root.pendingRatio = -1
+                    seekSettle.stop()
                 }
             }
         }
     }
 
-    // Controls row — prev/play/next prominent, shuffle/repeat subtle when supported
     Row {
         id: controls
-        anchors.top: progressBlock.bottom
-        anchors.topMargin: 18
+        y: 112.73
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: theme.spacing.lg
+        height: 44
+        spacing: 30
 
         MediaButton {
             visible: root.player !== null && root.player.canGoPrevious
-            iconSize: 26
-            icon: "media-skip-backward-symbolic"
+            anchors.verticalCenter: parent.verticalCenter
+            width: 40
+            height: 40
+            iconSize: 40
+            icon: "media-seek-backward-symbolic"
             onClicked: if (root.player) root.player.previous()
         }
 
         MediaButton {
             visible: root.player !== null && root.player.canTogglePlaying
-            iconSize: 28
+            anchors.verticalCenter: parent.verticalCenter
+            width: 44
+            height: 44
+            iconSize: 38
             icon: root.player && root.player.isPlaying
                 ? "media-playback-pause-symbolic"
                 : "media-playback-start-symbolic"
@@ -256,8 +423,11 @@ Item {
 
         MediaButton {
             visible: root.player !== null && root.player.canGoNext
-            iconSize: 26
-            icon: "media-skip-forward-symbolic"
+            anchors.verticalCenter: parent.verticalCenter
+            width: 40
+            height: 40
+            iconSize: 40
+            icon: "media-seek-forward-symbolic"
             onClicked: if (root.player) root.player.next()
         }
     }
