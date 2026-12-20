@@ -3,7 +3,7 @@
 
 Stow repo for my Hyprland + Quickshell dotfiles.
 
-![Overview](https://cdn.hackclub.com/01a24e44-7d57-7308-a349-fb0fe86d0d68/full.png)
+![Overview](docs/preview.gif)
 
 Video [Demo](https://cdn.hackclub.com/01a24e92-99a6-7687-990d-c44d78a363c2/recording.mp4)
 
