@@ -4,8 +4,10 @@ import Quickshell.Services.Mpris
 Scope {
     id: root
 
-    property var musicApps: [
-        "spotify"
+    property var allowedSources: [
+        "spotify",
+        "radio.garden",
+        "soundcloud.com"
     ]
 
     readonly property bool playing: player !== null && player.isPlaying
@@ -13,9 +15,14 @@ Scope {
     function isMusicPlayer(p) {
         if (!p)
             return false
-        const names = [p.identity, p.desktopEntry, p.dbusName]
-            .map(v => String(v || "").toLowerCase())
-        return root.musicApps.some(app => names.some(n => n.includes(app)))
+        const names = [p.identity, p.desktopEntry, p.dbusName].join(" ")
+        let url = ""
+        if (p.metadata && p.metadata["xesam:url"]) {
+            const raw = p.metadata["xesam:url"]
+            url = Array.isArray(raw) ? raw.join(" ") : String(raw)
+        }
+        const haystack = (names + " " + url).toLowerCase()
+        return root.allowedSources.some(src => haystack.includes(src))
     }
 
     readonly property var players: Mpris.players.values.filter(p => root.isMusicPlayer(p))

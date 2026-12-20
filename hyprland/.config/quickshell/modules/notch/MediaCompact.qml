@@ -6,7 +6,14 @@ import "../../ui/components"
 Item {
     id: root
 
+    readonly property real rowWidth: row.implicitWidth
+    readonly property real clockWidth: clock.implicitWidth
+    readonly property real waveWidth: wave.implicitWidth
+    readonly property real waveHeight: wave.implicitHeight
+
     property var player: null
+    property bool active: false
+    property bool closing: false
 
     signal opened()
     signal clockClicked()
@@ -20,6 +27,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        enabled: root.active
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.opened()
@@ -37,6 +45,8 @@ Item {
             height: parent.height
 
         ClippingRectangle {
+            id: art
+            visible: false
             anchors.centerIn: parent
             width: 20
             height: 20
@@ -66,9 +76,21 @@ Item {
         }
         }
 
-        Clock {
+        StaggeredFade {
+            width: clock.implicitWidth
+            height: parent.height
             anchors.verticalCenter: parent.verticalCenter
-            onClicked: root.clockClicked()
+            shown: root.active
+            showDelay: root.closing ? 190 : 0
+            showDuration: root.closing ? 100 : 140
+            hideDelay: 0
+            hideDuration: 70
+
+            Clock {
+                id: clock
+                anchors.centerIn: parent
+                onClicked: root.clockClicked()
+            }
         }
 
         Item {
@@ -78,8 +100,10 @@ Item {
 
             MediaVisualizer {
                 id: wave
+                visible: false
+                active: false
                 anchors.centerIn: parent
-                active: root.player !== null && root.player.isPlaying
+                // active: root.player !== null && root.player.isPlaying
                 opacity: active ? 1 : 0.45
 
                 Behavior on opacity {

@@ -1,26 +1,22 @@
 # Hyprland dotfiles
-> Gnome inspired Hyprland + Quickshell dots
+> Hyprland + Quickshell dots with a notch and live activities
 
-Stow repo for my Hyprland + Quickshell dotfiles. Everything is under one folder so editors and Wakatime see a single project.
+Stow repo for my Hyprland + Quickshell dotfiles.
 
 ![Overview](https://cdn.hackclub.com/01a24e44-7d57-7308-a349-fb0fe86d0d68/full.png)
 
 Video [Demo](https://cdn.hackclub.com/01a24e92-99a6-7687-990d-c44d78a363c2/recording.mp4)
 
 **Features:**
-- Top panel with:
-    - Desktop switcher
-        - Scroll to change desktop
-    - Clock
-        - Click to open "Widget" panel with app launcher or press META + SPACE
-    - Tray icons
-        - Right click to open tray menu
-    - Quick panel button
-        - Click to open quick settings it includes
-            - 3 buttons for various settings/options
-            - 2 sliders, Volume and Brightness can be changed by dragging or using the scroll wheel (Both are wired up to the actual CTL)
-            - 6 buttons for other various options: wifi, bluetooth, DND, power profile, night light, unused spot
-- Screenshot tool opened with Print Screen or screenshot button from Quick Panel (only visual panel)
+- Notch at the top of the screen:
+    - Clock (click to open the app launcher, or press SUPER + SPACE)
+    - Compact media player that appears while music is playing, with the clock and a live cava visualizer
+    - Expanded media view with artwork, controls, progress scrubbing, clickable title/artist links, and the visualizer morphing between compact and expanded layouts
+    - Keyboard controls in the media view: SPACE toggles playback, ESC closes
+    - App launcher with search, keyboard navigation (arrow keys, Enter to launch, ESC to close)
+- Workspace dots in the top-left corner
+    - Active workspace expands into a pill
+    - Click or scroll to switch desktops
 
 ## File tree
 
@@ -30,7 +26,8 @@ dotfiles/
 ├── fastfetch/
 │   └── .config/
 │       └── fastfetch/
-│           └── config.jsonc
+│           ├── config.jsonc
+│           └── helpers.lua
 ├── hyfetch/
 │   └── .config/
 │       └── hyfetch.json
@@ -41,29 +38,42 @@ dotfiles/
         │   ├── hyprpaper.conf
         │   ├── input.lua
         │   └── monitors.lua
-        ├── quickshell/
-        │   ├── assets/
-        │   │   └── icons/
-        │   │       ├── screenshot-ui-area-symbolic.svg
-        │   │       ├── screenshot-ui-display-symbolic.svg
-        │   │       └── screenshot-ui-window-symbolic.svg
-        │   ├── AppResults.qml
-        │   ├── AppSearchBar.qml
-        │   ├── BottomPanel.qml
-        │   ├── DesktopSwitcher.qml
-        │   ├── IconCircleButton.qml
-        │   ├── LiquidNotifications.qml
-        │   ├── LiquidPanel.qml
-        │   ├── NotificationCard.qml
-        │   ├── NotificationsService.qml
-        │   ├── QuickPanel.qml
-        │   ├── TrayMenu.qml
-        │   ├── shell.qml
-        │   └── shaders/
-        │       ├── liquid.frag
-        │       └── liquid.frag.qsb
-        └── Unknown Organization/
-            └── quickshell.conf
+        └── quickshell/
+            ├── assets/
+            │   └── cava.conf
+            ├── modules/
+            │   ├── notch/
+            │   │   ├── Clock.qml
+            │   │   ├── DummyView.qml
+            │   │   ├── IdleView.qml
+            │   │   ├── LauncherView.qml
+            │   │   ├── MediaCompact.qml
+            │   │   ├── MediaView.qml
+            │   │   ├── MediaVisualizer.qml
+            │   │   ├── Notch.qml
+            │   │   ├── NotchShape.qml
+            │   │   └── NowPlaying.qml
+            │   └── workspaces/
+            │       ├── DockShape.qml
+            │       ├── WorkspaceDots.qml
+            │       └── WorkspacePill.qml
+            ├── services/
+            │   └── Media.qml
+            ├── ui/
+            │   ├── components/
+            │   │   ├── Icon.qml
+            │   │   ├── MediaButton.qml
+            │   │   └── StaggeredFade.qml
+            │   ├── fonts/
+            │   │   ├── GoogleSansFlex.ttf
+            │   │   ├── Inter.ttf
+            │   │   ├── Inter-OFL.txt
+            │   │   └── LICENSE
+            │   ├── Accent.qml
+            │   ├── Fonts.qml
+            │   ├── Theme.qml
+            │   └── qmldir
+            └── shell.qml
 ```
 
 Each package mirrors `$HOME/.config`, so a file at

@@ -8,10 +8,13 @@ FocusScope {
     id: root
 
     property var player: null
+    property bool active: false
     property int tick: 0
     property bool scrubbing: false
     property real scrubRatio: 0
     property real pendingRatio: -1
+
+    readonly property real waveWidth: wave.width
 
     signal closeRequested()
     signal deviceRequested()
@@ -100,10 +103,10 @@ FocusScope {
     implicitWidth: 308
     implicitHeight: 158
 
-    focus: true
+    focus: active
 
-    onVisibleChanged: {
-        if (visible)
+    onActiveChanged: {
+        if (active)
             Qt.callLater(() => root.forceActiveFocus())
     }
 
@@ -154,7 +157,7 @@ FocusScope {
     Timer {
         interval: 16
         repeat: true
-        running: root.visible && root.player !== null && root.player.isPlaying
+        running: root.active && root.player !== null && root.player.isPlaying
         onTriggered: {
             root.tick++
             root.checkSeekSettled()
@@ -172,6 +175,7 @@ FocusScope {
 
     ClippingRectangle {
         id: art
+        visible: false
         x: 0
         y: 6.2
         width: 59.6
@@ -201,11 +205,21 @@ FocusScope {
         }
     }
 
-    Column {
+    StaggeredFade {
         x: art.width + 8.825
         y: 17.24
         width: root.width - x - wave.width - 10
-        spacing: 2.5
+        height: titleColumn.implicitHeight
+        shown: root.active
+        showDelay: 0
+        showDuration: 160
+        hideDelay: 30
+        hideDuration: 110
+
+        Column {
+            id: titleColumn
+            anchors.fill: parent
+            spacing: 2.5
 
         Item {
             width: parent.width
@@ -273,10 +287,13 @@ FocusScope {
                 onClicked: root.openLink(root.artistUrl)
             }
         }
+        }
     }
 
     MediaVisualizer {
         id: wave
+        visible: false
+        active: false
         anchors.top: parent.top
         anchors.topMargin: 6.2
         anchors.right: parent.right
@@ -285,7 +302,7 @@ FocusScope {
         barGap: 2
         maxHeight: 16
         minHeight: 2
-        active: root.player !== null && root.player.isPlaying
+        // active: root.player !== null && root.player.isPlaying
         opacity: active ? 1 : 0.35
 
         Behavior on opacity {
@@ -293,12 +310,20 @@ FocusScope {
         }
     }
 
-    Item {
-        id: progressBlock
+    StaggeredFade {
         x: 0
         y: 84.73
         width: root.width
         height: 14
+        shown: root.active
+        showDelay: 30
+        showDuration: 160
+        hideDelay: 20
+        hideDuration: 110
+
+        Item {
+            id: progressBlock
+            anchors.fill: parent
 
         Text {
             id: elapsed
@@ -390,14 +415,23 @@ FocusScope {
                 }
             }
         }
+        }
     }
 
-    Row {
-        id: controls
-        y: 112.73
-        anchors.horizontalCenter: parent.horizontalCenter
-        height: 44
-        spacing: 30
+    StaggeredFade {
+        anchors.fill: parent
+        shown: root.active
+        showDelay: 60
+        showDuration: 160
+        hideDelay: 0
+        hideDuration: 110
+
+        Row {
+            id: controls
+            y: 112.73
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: 44
+            spacing: 30
 
         MediaButton {
             visible: root.player !== null && root.player.canGoPrevious
@@ -429,6 +463,7 @@ FocusScope {
             iconSize: 40
             icon: "media-seek-forward-symbolic"
             onClicked: if (root.player) root.player.next()
+        }
         }
     }
 }

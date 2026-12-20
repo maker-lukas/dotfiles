@@ -2,7 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Widgets
 import "../../ui"
+import "../../ui/components"
 import "../../services"
 
 Scope {
@@ -11,6 +13,13 @@ Scope {
     property string page: ""
 
     property string hud: ""
+
+    property bool closing: false
+    property bool morphAnimating: false
+    property bool revealDelay: false
+
+    property int morphDuration: root.closing ? 280 : 250
+    property var morphEasing: root.closing ? Easing.InOutCubic : Easing.OutQuad
 
     property bool mediaHold: false
 
@@ -23,6 +32,10 @@ Scope {
 
     onMediaPlayingChanged: {
         if (root.mediaPlaying) {
+            root.closing = false
+            root.morphAnimating = false
+            root.revealDelay = false
+            mediaRevealTimer.stop()
             mediaHideTimer.stop()
             root.mediaHold = true
         } else if (root.mediaHold) {
@@ -39,15 +52,31 @@ Scope {
             : root.activity !== "" ? root.activity : "idle"
 
     readonly property bool overlay: root.hud !== "" || root.page !== ""
+    readonly property bool showMedia: !root.revealDelay
+        && (root.view === "mediaCompact" || root.view === "media")
 
     function openPage(next) {
+        root.closing = false
+        root.morphAnimating = next === "media" && root.view === "mediaCompact"
+        root.revealDelay = false
+        mediaRevealTimer.stop()
         root.hud = ""
         root.page = next
     }
 
     function closePage() {
+        const fromPage = root.page
+        root.closing = true
+        root.morphAnimating = fromPage === "media"
         root.page = ""
         root.hud = ""
+        if (fromPage !== "" && fromPage !== "media" && root.activity !== "") {
+            root.revealDelay = true
+            mediaRevealTimer.restart()
+        } else {
+            root.revealDelay = false
+            mediaRevealTimer.stop()
+        }
     }
 
     function toggleLauncher() {
@@ -82,9 +111,20 @@ Scope {
         id: mediaHideTimer
         interval: 2500
         onTriggered: {
-            if (!root.mediaPlaying)
+            if (!root.mediaPlaying) {
+                root.closing = true
+                root.morphAnimating = false
+                root.revealDelay = false
+                mediaRevealTimer.stop()
                 root.mediaHold = false
+            }
         }
+    }
+
+    Timer {
+        id: mediaRevealTimer
+        interval: Math.max(0, root.morphDuration - 40)
+        onTriggered: root.revealDelay = false
     }
 
     PanelWindow {
@@ -166,16 +206,14 @@ Scope {
 
             Behavior on width {
                 NumberAnimation {
-                    duration: theme.animation.morph
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 0.9
+                    duration: root.morphDuration
+                    easing.type: root.morphEasing
                 }
             }
             Behavior on height {
                 NumberAnimation {
-                    duration: theme.animation.morph
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 0.9
+                    duration: root.morphDuration
+                    easing.type: root.morphEasing
                 }
             }
 
@@ -184,6 +222,13 @@ Scope {
                 fillColor: theme.colors.notch
                 flare: theme.notch.flare
                 bottomRadius: root.overlay ? 28 : theme.radius.md
+
+                Behavior on bottomRadius {
+                    NumberAnimation {
+                        duration: root.morphDuration
+                        easing.type: root.morphEasing
+                    }
+                }
             }
 
             Item {
@@ -202,7 +247,10 @@ Scope {
                 MediaCompact {
                     id: mediaCompact
                     anchors.fill: parent
-                    visible: root.view === "mediaCompact"
+                    visible: root.showMedia
+                    active: root.view === "mediaCompact" && !root.revealDelay
+                    closing: root.closing && root.morphAnimating
+                    enabled: root.view === "mediaCompact" && !root.revealDelay
                     player: mediaService.player
                     onOpened: root.openPage("media")
                     onClockClicked: root.openPage("launcher")
@@ -226,12 +274,180 @@ Scope {
                     anchors.top: parent.top
                     anchors.topMargin: theme.spacing.lg
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: root.view === "media"
+                    visible: root.showMedia
+                    active: root.view === "media" && !root.revealDelay
+                    enabled: root.view === "media" && !root.revealDelay
                     player: mediaService.player
                     onCloseRequested: root.closePage()
                 }
+
+            Item {
+                id: mediaMorph
+                anchors.fill: parent
+                z: 10
+
+                visible: root.showMedia
+
+                readonly property bool expanded: root.view === "media"
+
+                // Final content widths, not animated island widths
+                readonly property real compactWidth: Math.max(
+                    theme.notch.idleWidth,
+                    mediaCompact.implicitWidth
+                )
+
+                readonly property real compactRowX: ((root.morphAnimating ? compactWidth : mediaMorph.width)
+                    - mediaCompact.rowWidth) / 2
+
+                readonly property rect artRect: expanded
+                    ? Qt.rect(
+                        theme.spacing.lg,
+                        theme.spacing.lg + 6.2,
+                        59.6,
+                        59.6
+                    )
+                    : Qt.rect(
+                        compactRowX + (mediaCompact.sideWidth - 20) / 2,
+                        (theme.notch.idleHeight - 20) / 2,
+                        20,
+                        20
+                    )
+
+                readonly property rect waveRect: expanded
+                    ? Qt.rect(
+                        theme.spacing.lg + mediaView.implicitWidth - mediaView.waveWidth,
+                        theme.spacing.lg + 6.2,
+                        mediaView.waveWidth,
+                        16
+                    )
+                    : Qt.rect(
+                        compactRowX
+                            + mediaCompact.sideWidth
+                            + (theme.spacing.lg + theme.spacing.md)
+                            + mediaCompact.clockWidth
+                            + (theme.spacing.lg + theme.spacing.md)
+                            + (mediaCompact.sideWidth - mediaCompact.waveWidth) / 2,
+                        (theme.notch.idleHeight - mediaCompact.waveHeight) / 2,
+                        mediaCompact.waveWidth,
+                        mediaCompact.waveHeight
+                    )
+
+                ClippingRectangle {
+                    id: morphArt
+
+                    x: mediaMorph.artRect.x
+                    y: mediaMorph.artRect.y
+                    width: mediaMorph.artRect.width
+                    height: mediaMorph.artRect.height
+                    radius: mediaMorph.expanded ? 12 : 6
+
+                    color: Qt.rgba(
+                        theme.colors.primaryText.r,
+                        theme.colors.primaryText.g,
+                        theme.colors.primaryText.b,
+                        0.08
+                    )
+
+                    Behavior on x {
+
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on y {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on width {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on height {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on radius {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+
+                    Image {
+                        id: morphCover
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        source: mediaService.player ? mediaService.player.trackArtUrl || "" : ""
+                    }
+
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: morphCover.status !== Image.Ready
+                        name: "audio-x-generic-symbolic"
+                        size: mediaMorph.expanded ? 22 : 12
+                        color: theme.colors.secondaryText
+                    }
+                }
+
+                MediaVisualizer {
+                    id: morphWave
+
+                    x: mediaMorph.waveRect.x
+                    y: mediaMorph.waveRect.y
+                    barCount: 6
+                    barWidth: 3
+                    barGap: 2
+                    maxHeight: mediaMorph.expanded ? 16 : 20
+                    minHeight: mediaMorph.expanded ? 2 : 4
+                    active: mediaMorph.visible && mediaService.player !== null && mediaService.player.isPlaying
+                    opacity: active ? 1 : 0.45
+
+                    Behavior on x {
+
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on y {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on maxHeight {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                    Behavior on minHeight {
+                        enabled: root.morphAnimating
+                        NumberAnimation {
+                            duration: root.morphDuration
+                            easing.type: root.morphEasing
+                        }
+                    }
+                }
             }
         }
+    }
     }
 
     GlobalShortcut {
