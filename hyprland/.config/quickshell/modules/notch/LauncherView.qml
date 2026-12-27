@@ -1,7 +1,9 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Widgets
 import "../../ui"
+import "providers"
 
 Item {
     id: root
@@ -9,37 +11,43 @@ Item {
     signal closeRequested()
 
     property string query: ""
+    property var notificationService: null
+
+    Apps     { id: apps }
+    Commands { id: commands }
+    Calc     { id: calc }
+
+    DoNotDisturb {
+        id: dnd
+        notificationService: root.notificationService
+    }
+
+    readonly property var providers: [apps, commands, calc, dnd]
 
     readonly property var results: {
-        const needle = root.query.trim().toLowerCase()
-        const apps = DesktopEntries.applications.values.filter(a => !a.noDisplay)
-
-        const matches = apps.filter(app => {
-            if (!needle)
-                return true
-            const fields = [app.name, app.genericName, app.comment, app.id, ...(app.keywords || [])]
-            return fields.some(f => String(f || "").toLowerCase().includes(needle))
-        })
-
-        matches.sort((a, b) => {
-            const an = String(a.name).toLowerCase()
-            const bn = String(b.name).toLowerCase()
-            const ar = an.startsWith(needle) ? 0 : 1
-            const br = bn.startsWith(needle) ? 0 : 1
-            return ar - br || an.localeCompare(bn)
-        })
-        return matches
+        const all = [].concat(
+            apps.items || [],
+            commands.items || [],
+            calc.items || [],
+            dnd.items || []
+            )
+        return all.sort((a, b) =>
+            (b.score || 0) - (a.score || 0)
+            || String(a.title || "").localeCompare(String(b.title || ""))
+        )
     }
+
+    onQueryChanged: providers.forEach(p => p.update(query))
 
     implicitWidth: 408
     implicitHeight: 360
 
     Theme { id: theme }
 
-    function launch(app) {
-        if (!app)
+    function launch(item) {
+        if (!item)
             return
-        app.execute()
+        item.run()
         root.closeRequested()
     }
 
@@ -55,6 +63,7 @@ Item {
         if (visible) {
             search.text = ""
             root.query = ""
+            root.providers.forEach(p => p.update(""))
             list.currentIndex = 0
             search.forceActiveFocus()
         }
@@ -138,12 +147,8 @@ Item {
             width: list.width
             height: 46
 
-            readonly property string iconSource: {
-                const name = String(modelData.icon || "")
-                return name.startsWith("/")
-                    ? "file://" + name
-                    : Quickshell.iconPath(name, "application-x-executable")
-            }
+            readonly property string iconSource: String(modelData.icon || "")
+            readonly property bool tintIcon: !!modelData.iconColor
 
             Rectangle {
                 id: iconBox
@@ -161,9 +166,18 @@ Item {
                 )
 
                 IconImage {
+                    id: icon
                     anchors.centerIn: parent
                     implicitSize: 20
                     source: row.iconSource
+                    visible: !row.tintIcon
+                }
+
+                ColorOverlay {
+                    anchors.fill: icon
+                    source: icon
+                    color: row.modelData.iconColor || "#FFFFFF"
+                    visible: row.tintIcon
                 }
             }
 
@@ -177,7 +191,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: row.modelData.name
+                    text: row.modelData.title || ""
                     color: theme.colors.primaryText
                     elide: Text.ElideRight
                     font.family: Fonts.text
@@ -188,7 +202,7 @@ Item {
                 Text {
                     width: parent.width
                     visible: text.length > 0
-                    text: row.modelData.comment || row.modelData.genericName || ""
+                    text: row.modelData.subtitle || ""
                     color: theme.colors.secondaryText
                     elide: Text.ElideRight
                     font.family: Fonts.text

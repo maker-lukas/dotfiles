@@ -23,6 +23,14 @@ Scope {
 
     property bool mediaHold: false
 
+    property var cachedNotification: null
+    property bool notificationLeaving: false
+
+    readonly property var incomingNotification: notifications.currentPopup
+    readonly property var currentNotification: root.incomingNotification
+        || (root.notificationLeaving ? root.cachedNotification : null)
+    readonly property bool hasNotification: root.currentNotification !== null
+
     readonly property bool mediaPlaying: mediaService.player !== null
         && mediaService.player.isPlaying
 
@@ -45,13 +53,63 @@ Scope {
 
     Component.onCompleted: if (root.mediaPlaying) root.mediaHold = true
 
+    onIncomingNotificationChanged: {
+        if (root.incomingNotification) {
+            root.cachedNotification = root.incomingNotification
+            root.notificationLeaving = false
+            notificationExitTimer.stop()
+            if (root.page === "" && root.view === "notification") {
+                root.closing = false
+                root.morphAnimating = false
+                root.revealDelay = false
+                mediaRevealTimer.stop()
+            }
+        } else if (root.cachedNotification) {
+            root.notificationLeaving = true
+            notificationExitTimer.restart()
+            if (root.page === "") {
+                root.closing = true
+                root.revealDelay = false
+                mediaRevealTimer.stop()
+            }
+        }
+    }
+
+    function finishNotificationExit() {
+        if (!root.notificationLeaving)
+            return
+        if (root.page === "") {
+            if (root.activity !== "") {
+                root.revealDelay = true
+                mediaRevealTimer.restart()
+            } else {
+                root.revealDelay = false
+                mediaRevealTimer.stop()
+            }
+        }
+        root.notificationLeaving = false
+        root.cachedNotification = null
+    }
+
+    onViewChanged: {
+        if (root.view === "notification") {
+            root.closing = false
+            root.morphAnimating = false
+            root.revealDelay = false
+            mediaRevealTimer.stop()
+        }
+    }
+
     readonly property string view: root.hud !== ""
         ? root.hud
         : root.page !== ""
             ? root.page
-            : root.activity !== "" ? root.activity : "idle"
+            : root.hasNotification
+                ? "notification"
+                : root.activity !== "" ? root.activity : "idle"
 
-    readonly property bool overlay: root.hud !== "" || root.page !== ""
+    readonly property bool pageOverlay: root.hud !== "" || root.page !== ""
+    readonly property bool overlay: root.pageOverlay || root.hasNotification
     readonly property bool showMedia: !root.revealDelay
         && (root.view === "mediaCompact" || root.view === "media")
 
@@ -86,11 +144,19 @@ Scope {
             root.openPage("launcher")
     }
 
+    function dismissNotification() {
+        if (root.notificationLeaving || !root.incomingNotification)
+            return
+        notifications.dismissPopup(root.incomingNotification.entryKey)
+    }
+
     readonly property real contentWidth: {
         if (root.view === "launcher")
             return launcherView.implicitWidth + theme.spacing.lg * 2
         if (root.view === "media")
             return mediaView.implicitWidth + theme.spacing.lg * 2
+        if (root.view === "notification")
+            return notificationPopup.implicitWidth + theme.spacing.lg * 2
         if (root.view === "mediaCompact")
             return Math.max(theme.notch.idleWidth, mediaCompact.implicitWidth)
         return Math.max(theme.notch.idleWidth, idleView.implicitWidth)
@@ -101,11 +167,23 @@ Scope {
             return launcherView.implicitHeight + theme.spacing.lg * 2
         if (root.view === "media")
             return mediaView.implicitHeight + theme.spacing.lg * 2
+        if (root.view === "notification")
+            return notificationPopup.implicitHeight + theme.spacing.lg * 2
         return theme.notch.idleHeight
     }
 
     Theme { id: theme }
     Media { id: mediaService }
+    Notifications {
+        id: notifications
+        timersSuspended: root.page !== ""
+    }
+
+    Timer {
+        id: notificationExitTimer
+        interval: 150
+        onTriggered: root.finishNotificationExit()
+    }
 
     Timer {
         id: mediaHideTimer
@@ -144,7 +222,7 @@ Scope {
     PanelWindow {
         id: outside
 
-        visible: root.overlay
+        visible: root.pageOverlay
         anchors {
             top: true
             bottom: true
@@ -264,6 +342,7 @@ Scope {
                     anchors.topMargin: theme.spacing.lg
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.view === "launcher"
+                    notificationService: notifications
                     onCloseRequested: root.closePage()
                 }
 
@@ -279,6 +358,21 @@ Scope {
                     enabled: root.view === "media" && !root.revealDelay
                     player: mediaService.player
                     onCloseRequested: root.closePage()
+                }
+
+                NotificationPopup {
+                    id: notificationPopup
+                    width: implicitWidth
+                    height: implicitHeight
+                    anchors.top: parent.top
+                    anchors.topMargin: theme.spacing.lg
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.view === "notification"
+                    active: root.view === "notification" && !root.notificationLeaving
+                    notification: root.currentNotification
+
+                    onDismissed: key => notifications.dismissPopup(key)
+                    onActivated: key => notifications.invokeDefault(key)
                 }
 
             Item {

@@ -41,6 +41,7 @@
         { "type": "custom", "format": "lua:return ff_row('', age_days .. 'd ' .. age_hours .. 'h', 21)" },
         { "type": "custom", "format": "lua:return ff_time('', 23)" },
         { "type": "custom", "format": "lua:return ff_time(ff_dots(), 23)" },
-        { "type": "custom", "format": "lua:return ff_bot(25)" }
+        { "type": "custom", "format": "lua:return ff_bot(25)" },
+        { "type": "custom", "format": ":3 frog" }
     ]
 }
