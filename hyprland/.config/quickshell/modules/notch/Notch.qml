@@ -401,7 +401,7 @@ Scope {
                         59.6
                     )
                     : Qt.rect(
-                        compactRowX + (mediaCompact.sideWidth - 20) / 2,
+                        compactRowX,
                         (theme.notch.idleHeight - 20) / 2,
                         20,
                         20

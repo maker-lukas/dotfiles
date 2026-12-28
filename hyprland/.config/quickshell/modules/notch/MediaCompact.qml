@@ -47,7 +47,8 @@ Item {
         ClippingRectangle {
             id: art
             visible: false
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
             width: 20
             height: 20
             radius: 6
