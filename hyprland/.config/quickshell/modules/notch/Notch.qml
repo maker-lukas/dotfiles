@@ -22,6 +22,9 @@ Scope {
     property var morphEasing: root.closing ? Easing.InOutCubic : Easing.OutQuad
 
     property bool mediaHold: false
+    property int volumeHideDelay: 1800
+    property bool volumeClosing: false
+    property bool volumeDragging: false
 
     property var cachedNotification: null
     property bool notificationLeaving: false
@@ -100,25 +103,33 @@ Scope {
         }
     }
 
-    readonly property string view: root.hud !== ""
-        ? root.hud
-        : root.page !== ""
-            ? root.page
-            : root.hasNotification
-                ? "notification"
-                : root.activity !== "" ? root.activity : "idle"
+    readonly property string baseView: root.page !== ""
+        ? root.page
+        : root.hasNotification
+            ? "notification"
+            : root.activity !== "" ? root.activity : "idle"
 
-    readonly property bool pageOverlay: root.hud !== "" || root.page !== ""
+    readonly property string view: root.hud !== "" ? root.hud : root.baseView
+    readonly property string layoutView: root.volumeClosing ? root.baseView : root.view
+    readonly property bool pageOverlay: (root.hud !== "" && !root.volumeClosing) || root.page !== ""
     readonly property bool overlay: root.pageOverlay || root.hasNotification
     readonly property bool showMedia: !root.revealDelay
         && (root.view === "mediaCompact" || root.view === "media")
+
+    function clearVolumeHud() {
+        volumeHideTimer.stop()
+        volumeCloseTimer.stop()
+        root.hud = ""
+        root.volumeClosing = false
+        root.volumeDragging = false
+    }
 
     function openPage(next) {
         root.closing = false
         root.morphAnimating = next === "media" && root.view === "mediaCompact"
         root.revealDelay = false
         mediaRevealTimer.stop()
-        root.hud = ""
+        root.clearVolumeHud()
         root.page = next
     }
 
@@ -127,7 +138,7 @@ Scope {
         root.closing = true
         root.morphAnimating = fromPage === "media"
         root.page = ""
-        root.hud = ""
+        root.clearVolumeHud()
         if (fromPage !== "" && fromPage !== "media" && root.activity !== "") {
             root.revealDelay = true
             mediaRevealTimer.restart()
@@ -135,6 +146,35 @@ Scope {
             root.revealDelay = false
             mediaRevealTimer.stop()
         }
+    }
+
+    function showVolumeHud() {
+        volumeCloseTimer.stop()
+        root.volumeClosing = false
+        root.hud = "volume"
+        root.closing = false
+        root.morphAnimating = false
+        root.revealDelay = false
+        mediaRevealTimer.stop()
+        if (!volumeDragging)
+            volumeHideTimer.restart()
+    }
+
+    function hideVolumeHud() {
+        if (root.hud !== "volume" || root.volumeClosing || root.volumeDragging)
+            return
+        volumeHideTimer.stop()
+        root.closing = true
+        root.morphAnimating = false
+        root.volumeClosing = true
+        volumeCloseTimer.restart()
+    }
+
+    function finishVolumeClose() {
+        if (!root.volumeClosing)
+            return
+        root.hud = ""
+        root.volumeClosing = false
     }
 
     function toggleLauncher() {
@@ -151,32 +191,41 @@ Scope {
     }
 
     readonly property real contentWidth: {
-        if (root.view === "launcher")
+        if (root.layoutView === "volume")
+            return volumeHud.implicitWidth
+        if (root.layoutView === "launcher")
             return launcherView.implicitWidth + theme.spacing.lg * 2
-        if (root.view === "media")
+        if (root.layoutView === "media")
             return mediaView.implicitWidth + theme.spacing.lg * 2
-        if (root.view === "notification")
+        if (root.layoutView === "notification")
             return notificationPopup.implicitWidth + theme.spacing.lg * 2
-        if (root.view === "mediaCompact")
+        if (root.layoutView === "mediaCompact")
             return Math.max(theme.notch.idleWidth, mediaCompact.implicitWidth)
         return Math.max(theme.notch.idleWidth, idleView.implicitWidth)
     }
 
     readonly property real contentHeight: {
-        if (root.view === "launcher")
+        if (root.layoutView === "volume")
+            return volumeHud.implicitHeight
+        if (root.layoutView === "launcher")
             return launcherView.implicitHeight + theme.spacing.lg * 2
-        if (root.view === "media")
+        if (root.layoutView === "media")
             return mediaView.implicitHeight + theme.spacing.lg * 2
-        if (root.view === "notification")
+        if (root.layoutView === "notification")
             return notificationPopup.implicitHeight + theme.spacing.lg * 2
         return theme.notch.idleHeight
     }
 
     Theme { id: theme }
     Media { id: mediaService }
+    Audio {
+        id: audioService
+        onChanged: root.showVolumeHud()
+    }
+
     Notifications {
         id: notifications
-        timersSuspended: root.page !== ""
+        timersSuspended: root.page !== "" || root.hud !== ""
     }
 
     Timer {
@@ -203,6 +252,18 @@ Scope {
         id: mediaRevealTimer
         interval: Math.max(0, root.morphDuration - 40)
         onTriggered: root.revealDelay = false
+    }
+
+    Timer {
+        id: volumeHideTimer
+        interval: root.volumeHideDelay
+        onTriggered: root.hideVolumeHud()
+    }
+
+    Timer {
+        id: volumeCloseTimer
+        interval: root.morphDuration
+        onTriggered: root.finishVolumeClose()
     }
 
     PanelWindow {
@@ -249,7 +310,12 @@ Scope {
             id: outsideArea
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onPressed: root.closePage()
+            onPressed: {
+                if (root.hud === "volume" && !root.volumeClosing)
+                    root.hideVolumeHud()
+                else
+                    root.closePage()
+            }
         }
     }
 
@@ -320,6 +386,38 @@ Scope {
                     anchors.fill: parent
                     visible: root.view === "idle"
                     onClockClicked: root.openPage("launcher")
+                }
+
+                VolumeHud {
+                    id: volumeHud
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: implicitWidth
+                    height: implicitHeight
+                    visible: root.view === "volume"
+                    opacity: root.hud === "volume" && !root.volumeClosing ? 1 : 0
+                    volume: audioService.volume
+                    muted: audioService.muted
+                    outputName: audioService.outputName
+                    iconName: audioService.iconName
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: theme.animation.fast
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    onVolumeRequested: value => audioService.setVolume(value)
+                    onInteractionStarted: {
+                        root.volumeDragging = true
+                        root.showVolumeHud()
+                    }
+                    onInteractionEnded: {
+                        root.volumeDragging = false
+                        volumeHideTimer.restart()
+                    }
+                    onMuteToggled: audioService.toggleMute()
                 }
 
                 MediaCompact {
