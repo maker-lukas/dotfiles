@@ -3,9 +3,11 @@
 
 Stow repo for my Hyprland + Quickshell dotfiles.
 
+![Screenshot](docs/screenshot.png)
+
 ![Overview](docs/preview.gif)
 
-Video [Demo](https://cdn.hackclub.com/01a2ba96-d8db-7baa-a94f-bdc113315731/dotfiles.mp4)
+[Demo / Release](https://github.com/maker-lukas/dotfiles/releases/latest)
 
 **Features:**
 - Notch at the top of the screen:
@@ -96,8 +98,9 @@ qs &
 hyprpaper &
 ```
 
-The wallpaper in `hyprland/.config/hypr/hyprpaper.conf` points to
-`/home/lukas/Pictures/IMG_0661.jpg`; change it to one of your own images.
+The wallpaper is bundled in the repo at `hyprland/.config/hypr/wallpaper.jpg`
+(stowed to `~/.config/hypr/wallpaper.jpg`) and referenced from
+`hyprpaper.conf`. Swap that file or edit the config to use your own image.
 
 ## Keybinds
 
@@ -147,7 +150,8 @@ dotfiles/
         │   ├── hyprland.lua
         │   ├── hyprpaper.conf
         │   ├── input.lua
-        │   └── monitors.lua
+        │   ├── monitors.lua
+        │   └── wallpaper.jpg
         └── quickshell/
             ├── assets/
             │   └── cava.conf

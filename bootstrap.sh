@@ -9,7 +9,10 @@ action="${1:-install}"
 shopt -s nullglob
 packages=()
 for dir in "$repo_dir"/*/; do
-    packages+=("$(basename "${dir%/}")")
+    name="$(basename "${dir%/}")"
+    # docs/ holds README images, not a stow package.
+    [[ "$name" == "docs" ]] && continue
+    packages+=("$name")
 done
 
 if (( ${#packages[@]} == 0 )); then
